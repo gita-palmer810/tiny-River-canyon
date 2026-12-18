@@ -29,7 +29,7 @@ class CanyonSection:
 
 def load_sections(path: Path) -> list[CanyonSection]:
     sections: list[CanyonSection] = []
-    with path.open(encoding="utf-8", newline="") as source:
+    with path.open(encoding="utf-8-sig", newline="") as source:
         reader = csv.DictReader(source)
         required = {"name", "rim_m", "floor_m"}
         if not required.issubset(reader.fieldnames or []):
@@ -51,12 +51,12 @@ def load_sections(path: Path) -> list[CanyonSection]:
 
 def main(argv: Sequence[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("profile", type=Path, help="CSV with elevations in meters")
+    parser.add_argument("profile", type=Path, help="CSV profile to inspect")
     args = parser.parse_args(argv)
     try:
         sections = load_sections(args.profile)
     except (OSError, ValueError) as error:
-        parser.error(str(error))
+        parser.exit(1, f"error: {error}\n")
     for section in sections:
         print(f"{section.name}: {section.depth_m:.1f} m")
     deepest = max(sections, key=lambda section: section.depth_m)

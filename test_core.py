@@ -35,6 +35,16 @@ class CanyonTests(unittest.TestCase):
         self.assertEqual([s.name for s in sections], ["Upper, bend", "Narrows"])
         self.assertEqual([s.depth_m for s in sections], [200.0, 250.0])
 
+    def test_load_sections_with_utf8_bom(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "profile.csv"
+            path.write_bytes(
+                b'\xef\xbb\xbf\x6eame,rim_m,floor_m\r\n'
+                + '"Río, bend",300,100\r\n'.encode("utf-8")
+            )
+            sections = load_sections(path)
+        self.assertEqual(sections, [CanyonSection("Río, bend", 300.0, 100.0)])
+
     def test_bad_csv_reports_useful_errors(self) -> None:
         cases = [
             ("name,height\nBend,100\n", "CSV needs"),
@@ -50,11 +60,11 @@ class CanyonTests(unittest.TestCase):
                     with self.assertRaisesRegex(ValueError, message):
                         load_sections(path)
 
-    def test_cli_output(self) -> None:
+    def test_main_first_section_wins_ties(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             path = Path(directory) / "profile.csv"
             path.write_text(
-                "name,rim_m,floor_m\nBend,200,100\nNarrows,400,150\n",
+                "name,rim_m,floor_m\nBend,200,100\nNarrows,300,200\n",
                 encoding="utf-8",
             )
             output = io.StringIO()
@@ -63,18 +73,21 @@ class CanyonTests(unittest.TestCase):
         self.assertEqual(result, 0)
         self.assertEqual(
             output.getvalue(),
-            "Bend: 100.0 m\nNarrows: 250.0 m\nDeepest: Narrows (250.0 m)\n",
+            "Bend: 100.0 m\nNarrows: 100.0 m\nDeepest: Bend (100.0 m)\n",
         )
 
-    def test_missing_file_exits_with_usage_error(self) -> None:
+    def test_main_invalid_profile(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "missing.csv"
+            path = Path(directory) / "profile.csv"
+            path.write_text("name,rim_m,floor_m\n", encoding="utf-8")
             errors = io.StringIO()
-            with redirect_stderr(errors):
+            output = io.StringIO()
+            with redirect_stderr(errors), redirect_stdout(output):
                 with self.assertRaises(SystemExit) as caught:
                     main([str(path)])
-        self.assertEqual(caught.exception.code, 2)
-        self.assertIn("error:", errors.getvalue())
+        self.assertEqual(caught.exception.code, 1)
+        self.assertIn("no sections", errors.getvalue())
+        self.assertEqual(output.getvalue(), "")
 
 
 if __name__ == "__main__":

@@ -2,7 +2,7 @@
 
 - Small river canyon depth CLI by Eric Myers, Yogyakarta.
 - Python 3.10+; standard library only.
-- Input: UTF-8 CSV with `name,rim_m,floor_m` columns. Elevations share one datum and use meters.
+- Input: UTF-8 CSV (with or without a BOM) with `name,rim_m,floor_m` columns. Elevations share one datum and use meters.
 - Example CSV:
 
   ```csv
